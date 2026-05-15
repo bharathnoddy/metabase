@@ -199,8 +199,9 @@
   `opts`       — keyword opts; `:type` is forwarded to token tracking,
                  `:extra-body` is merged into the request body (e.g. {:dimensions 1024}),
                  `:snowplow?` when true fires a Snowplow token_usage event,
-                 `:record-tokens?` (default true) writes the usage row; set false for offline tools
-                   (e.g. the data-complexity-score CLI) that shouldn't pollute the usage table"
+                 `:record-tokens?` (default true) writes the usage row; set false for analytics
+                   paths whose embedding calls aren't user-driven search traffic (e.g. complexity
+                   scoring across CLI / cron / API) and shouldn't show up in the usage table"
   [provider endpoint api-key model-name texts
    & {:keys [extra-body snowplow? record-tokens?] :or {record-tokens? true} :as opts}]
   (try
