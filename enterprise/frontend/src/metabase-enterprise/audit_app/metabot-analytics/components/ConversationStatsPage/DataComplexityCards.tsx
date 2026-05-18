@@ -4,20 +4,21 @@ import { msgid, ngettext, t } from "ttag";
 
 import { getErrorMessage } from "metabase/api/utils";
 import {
+  Accordion,
   Alert,
   Box,
-  Button,
   Card,
   Flex,
-  Group,
   Icon,
   Modal,
   SimpleGrid,
   Skeleton,
   Stack,
   Text,
+  Tooltip,
   UnstyledButton,
 } from "metabase/ui";
+import type { MetabaseColorKey } from "metabase/ui/colors/types";
 import { formatNumber } from "metabase/utils/formatting";
 import { hasPremiumFeature } from "metabase-enterprise/settings";
 
@@ -26,6 +27,7 @@ import type {
   DataComplexityCatalog,
   DataComplexityCatalogId,
   DataComplexityComponentId,
+  DataComplexityRating,
 } from "../../types";
 
 const CATALOG_IDS: DataComplexityCatalogId[] = [
@@ -74,10 +76,10 @@ function DataComplexityCard({
   catalog: DataComplexityCatalog;
 }) {
   const [isModalOpen, { close, open }] = useDisclosure();
-  const { title, subtitle } = match(catalogId)
+  const { subtitle, title } = match(catalogId)
     .with("library", () => ({
       title: t`Curated semantic layer`,
-      subtitle: t`Models and metrics from the curated Library subset.`,
+      subtitle: t`Metrics and published tables within your Library.`,
     }))
     .with("universe", () => ({
       title: t`Full semantic layer`,
@@ -94,16 +96,16 @@ function DataComplexityCard({
       <UnstyledButton onClick={open}>
         <Flex align="center" justify="space-between" gap="sm">
           <Text fw={700}>{title}</Text>
-          <Icon name="chevronright" size={12} c="text-tertiary" />
+          <Icon name="expand" c="text-tertiary" />
         </Flex>
         <Text c="text-secondary">{subtitle}</Text>
-        {match(catalog.total)
-          .with(P.number, (total) => (
+        {match(catalog)
+          .with({ total: P.number }, ({ total, rating, rating_label }) => (
             <Stack align="center" gap="sm" my="sm">
-              <Text size="4rem" fw={700}>
+              <Text size="4rem" fw={700} c={ratingToTextColor(rating)}>
                 {formatNumber(total, { maximumFractionDigits: 0 })}
               </Text>
-              <Text c="text-secondary">{t`Lower is better`}</Text>
+              <Text c="text-secondary">{rating_label}</Text>
             </Stack>
           ))
           .otherwise(() => (
@@ -114,16 +116,21 @@ function DataComplexityCard({
           ))}
       </UnstyledButton>
 
-      <Modal opened={isModalOpen} onClose={close} title={title} size="lg">
-        <Stack gap="lg">
-          <Text size="sm" c="text-secondary">
-            {subtitle}
-          </Text>
-          <DataComplexityBreakdown catalog={catalog} />
-          <Group justify="flex-end">
-            <Button variant="default" onClick={close}>{t`Close`}</Button>
-          </Group>
-        </Stack>
+      <Modal
+        opened={isModalOpen}
+        onClose={close}
+        title={
+          <Stack gap={4} align="flex-start">
+            <Text fw={700} size="xl" lh="1.5rem">
+              {title}
+            </Text>
+            <Text size="xs" lh="1rem" c="text-secondary">
+              {subtitle}
+            </Text>
+          </Stack>
+        }
+      >
+        <DataComplexityBreakdown catalog={catalog} />
       </Modal>
     </Card>
   );
@@ -145,25 +152,72 @@ function DataComplexityBreakdown({
       )}
 
       {COMPONENT_GROUPS.map(({ groupId, componentIds }) => {
-        const { title, description } = match(groupId)
+        const { showScoreHeader, title } = match(groupId)
           .with("size", () => ({
-            title: t`Size`,
-            description: t`How much surface area this layer exposes.`,
+            title: t`Size of this layer`,
+            showScoreHeader: true,
           }))
           .with("ambiguity", () => ({
-            title: t`Ambiguity`,
-            description: t`Signals that similar or repeated names could make answers harder to trust.`,
+            title: t`Areas of ambiguity`,
+            showScoreHeader: false,
           }))
           .exhaustive();
 
         return (
-          <Box key={groupId}>
-            <Text fw={700}>{title}</Text>
-            <Text size="sm" c="text-secondary">
-              {description}
-            </Text>
+          <Stack key={groupId} gap="md" w="100%">
+            <Flex align="flex-start" justify="space-between" gap="lg">
+              <Text fw={700} size="sm" lh="1rem">
+                {title}
+              </Text>
+              {showScoreHeader && (
+                <Text
+                  size="sm"
+                  lh="1rem"
+                  c="text-secondary"
+                  ta="center"
+                  mr="3.25rem"
+                >
+                  {t`Complexity score`}
+                </Text>
+              )}
+            </Flex>
 
-            <Stack gap="sm" mt="md">
+            <Accordion
+              chevron={<Icon name="chevrondown" size={12} />}
+              styles={{
+                chevron: {
+                  border: 0,
+                  color: "var(--mb-color-text-primary)",
+                  height: "0.75rem",
+                  marginLeft: "1rem",
+                  width: "0.75rem",
+                },
+                content: {
+                  backgroundColor: "var(--mb-color-background-secondary)",
+                  borderTop: "1px solid var(--mb-color-border-subtle)",
+                  padding: "0.5rem 1rem 0.75rem",
+                },
+                control: {
+                  backgroundColor: "var(--mb-color-background-secondary)",
+                  borderRadius: "0.5rem",
+                  padding: "0.625rem 1rem",
+                },
+                item: {
+                  border: 0,
+                  borderRadius: "0.5rem",
+                  overflow: "hidden",
+                },
+                label: {
+                  padding: 0,
+                },
+                root: {
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "0.25rem",
+                  width: "100%",
+                },
+              }}
+            >
               {componentIds.map((componentId) => (
                 <DataComplexityComponentItem
                   key={componentId}
@@ -171,8 +225,8 @@ function DataComplexityBreakdown({
                   catalog={catalog}
                 />
               ))}
-            </Stack>
-          </Box>
+            </Accordion>
+          </Stack>
         );
       })}
     </Stack>
@@ -187,114 +241,116 @@ function DataComplexityComponentItem({
   catalog: DataComplexityCatalog;
 }) {
   const component = catalog.components[componentId];
-  const measurement = component.measurement;
+  const { measurement, rating, rating_label, score } = component;
+  const badgeColors = getRatingBadgeColors(rating);
 
-  const { title, description, count } = match(componentId)
-    .with("entity_count", () => ({
-      title: t`Entity count`,
-      description: t`How many tables, models, and metrics are included in this layer.`,
-      count:
-        measurement !== null &&
-        ngettext(
-          msgid`${measurement} entity`,
-          `${measurement} entities`,
-          measurement,
-        ),
-    }))
-    .with("name_collisions", () => ({
-      title: t`Name collisions`,
-      description: t`Exact duplicate names after normalization, which can make entities harder to distinguish.`,
-      count:
-        measurement !== null &&
-        ngettext(
-          msgid`${measurement} collision`,
-          `${measurement} collisions`,
-          measurement,
-        ),
-    }))
-    .with("synonym_pairs", () => ({
-      title: t`Synonym pairs`,
-      description: t`Pairs of entity names that are semantically similar enough to be treated as possible synonyms.`,
-      count:
-        measurement !== null &&
-        ngettext(
-          msgid`${measurement} similar pair`,
-          `${measurement} similar pairs`,
-          measurement,
-        ),
-    }))
-    .with("field_count", () => ({
-      title: t`Field count`,
-      description: t`Active physical-table fields exposed through this layer.`,
-      count:
-        measurement !== null &&
-        ngettext(
-          msgid`${measurement} field`,
-          `${measurement} fields`,
-          measurement,
-        ),
-    }))
-    .with("repeated_measures", () => ({
-      title: t`Repeated measures`,
-      description: t`Duplicate measure names across included tables.`,
-      count:
-        measurement !== null &&
-        ngettext(
-          msgid`${measurement} repeated name`,
-          `${measurement} repeated names`,
-          measurement,
-        ),
-    }))
-    .exhaustive();
+  const { count, description } = getComponentCopy(componentId, measurement);
 
   return (
-    <Box
-      p="md"
-      bdrs="md"
-      bg="background-secondary"
-      style={{
-        border: "1px solid var(--mb-color-border)",
-      }}
-    >
-      <Flex gap="md" justify="space-between" align="flex-start">
-        <Group gap="sm" align="flex-start" wrap="nowrap" flex={1}>
-          <Box>
-            <Text fw={700}>{title}</Text>
-            <Text size="sm" c="text-secondary">
-              {description}
+    <Accordion.Item value={componentId} bg="background-secondary" bd="0" mt={0}>
+      <Accordion.Control>
+        <Flex align="center" gap="sm" w="100%">
+          <Text c="text-primary" fw={500} truncate>
+            {count}
+          </Text>
+          <Tooltip label={description}>
+            <Icon name="info" c="text-tertiary" size={14} />
+          </Tooltip>
+          {score === null ? (
+            <Text c="error" fw={700} lh="1rem" ml="auto">
+              {t`Unavailable`}
             </Text>
-            {component.score === null && (
-              <Text mt="sm" size="sm" c="error" role="alert">
-                {component.error}
-              </Text>
-            )}
-          </Box>
-        </Group>
-
-        {count !== false && (
-          <Box
-            px="sm"
-            py={4}
-            bdrs="sm"
-            bg="background-primary"
-            style={{
-              border: "1px solid var(--mb-color-border)",
-              flexShrink: 0,
-            }}
-          >
-            <Text
-              size="sm"
-              fw={700}
-              c="text-secondary"
-              style={{ whiteSpace: "nowrap" }}
+          ) : (
+            <Box
+              ml="auto"
+              px={8}
+              py={4}
+              bdrs="sm"
+              bg={badgeColors.backgroundColor}
+              title={rating_label ?? undefined}
             >
-              {count}
-            </Text>
-          </Box>
+              <Text fw={700} lh="1rem" c={badgeColors.color}>
+                {formatNumber(score, { maximumFractionDigits: 0 })}
+              </Text>
+            </Box>
+          )}
+        </Flex>
+      </Accordion.Control>
+      <Accordion.Panel>
+        <Text size="sm" c="text-secondary">
+          {description}
+        </Text>
+        {score === null && (
+          <Text c="error" size="sm" role="alert">
+            {component.error}
+          </Text>
         )}
-      </Flex>
-    </Box>
+      </Accordion.Panel>
+    </Accordion.Item>
   );
+}
+
+function getComponentCopy(
+  componentId: DataComplexityComponentId,
+  measurement: number | null,
+) {
+  return match(componentId)
+    .with("entity_count", () => ({
+      count:
+        measurement === null
+          ? t`Entities`
+          : ngettext(
+              msgid`${measurement} entity`,
+              `${measurement} entities`,
+              measurement,
+            ),
+      description: t`How many tables, models, and metrics are included in this layer.`,
+    }))
+    .with("name_collisions", () => ({
+      count:
+        measurement === null
+          ? t`Duplicate names`
+          : ngettext(
+              msgid`${measurement} duplicate name`,
+              `${measurement} duplicate names`,
+              measurement,
+            ),
+      description: t`Exact duplicate names after normalization, which can make entities harder to distinguish.`,
+    }))
+    .with("synonym_pairs", () => ({
+      count:
+        measurement === null
+          ? t`Semantically similar pairs`
+          : ngettext(
+              msgid`${measurement} semantically similar pair`,
+              `${measurement} semantically similar pairs`,
+              measurement,
+            ),
+      description: t`Pairs of entity names that are semantically similar enough to be treated as possible synonyms.`,
+    }))
+    .with("field_count", () => ({
+      count:
+        measurement === null
+          ? t`Fields`
+          : ngettext(
+              msgid`${measurement} field`,
+              `${measurement} fields`,
+              measurement,
+            ),
+      description: t`Active physical-table fields exposed through this layer.`,
+    }))
+    .with("repeated_measures", () => ({
+      count:
+        measurement === null
+          ? t`Duplicate measure names`
+          : ngettext(
+              msgid`${measurement} duplicate measure name`,
+              `${measurement} duplicate measure names`,
+              measurement,
+            ),
+      description: t`Duplicate measure names across included tables.`,
+    }))
+    .exhaustive();
 }
 
 export function DataComplexityCards() {
@@ -347,4 +403,41 @@ export function DataComplexityCards() {
         .exhaustive()}
     </SimpleGrid>
   );
+}
+
+function ratingToTextColor(rating: DataComplexityRating): MetabaseColorKey {
+  return match(rating)
+    .returnType<MetabaseColorKey>()
+    .with("low", () => "success")
+    .with("medium", () => "warning")
+    .with("high", () => "error")
+    .exhaustive();
+}
+
+function getRatingBadgeColors(rating: DataComplexityRating | null): {
+  backgroundColor: MetabaseColorKey;
+  color: MetabaseColorKey;
+} {
+  return match(rating)
+    .returnType<{
+      backgroundColor: MetabaseColorKey;
+      color: MetabaseColorKey;
+    }>()
+    .with("low", () => ({
+      backgroundColor: "background-success-secondary",
+      color: "success-secondary",
+    }))
+    .with("medium", () => ({
+      backgroundColor: "background-warning-secondary",
+      color: "text-primary",
+    }))
+    .with("high", () => ({
+      backgroundColor: "background-error-secondary",
+      color: "error",
+    }))
+    .with(null, () => ({
+      backgroundColor: "background-tertiary",
+      color: "text-secondary",
+    }))
+    .exhaustive();
 }

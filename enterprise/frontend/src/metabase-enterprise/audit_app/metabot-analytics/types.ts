@@ -99,6 +99,7 @@ export type ConversationDetail = {
   feedback: ConversationFeedback[];
 };
 
+export type DataComplexityRating = "low" | "medium" | "high";
 export type DataComplexityCatalogId = "library" | "universe" | "metabot";
 export type DataComplexityComponentId =
   | "entity_count"
@@ -112,14 +113,28 @@ export type DataComplexitySubScore =
       measurement: null;
       score: null;
       error: string;
+      rating: null;
+      rating_label: null;
     }
   | {
       measurement: number;
       score: number;
+      rating: DataComplexityRating | null;
+      rating_label: string | null;
     };
 
-export type DataComplexityCatalog = {
-  total: number | null;
+export type DataComplexityCatalog = (
+  | {
+      total: number;
+      rating: DataComplexityRating;
+      rating_label: string;
+    }
+  | {
+      total: null;
+      rating: null;
+      rating_label: null;
+    }
+) & {
   components: {
     [K in DataComplexityComponentId]: DataComplexitySubScore;
   };
