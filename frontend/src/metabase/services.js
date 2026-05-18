@@ -267,11 +267,9 @@ export const MetabaseApi = {
   db_usage_info: GET("/api/database/:dbId/usage_info"),
   tableAppendCSV: POST("/api/table/:tableId/append-csv", {
     formData: true,
-    fetch: true,
   }),
   tableReplaceCSV: POST("/api/table/:tableId/replace-csv", {
     formData: true,
-    fetch: true,
   }),
   dataset: POST("/api/dataset"),
   dataset_pivot: POST("/api/dataset/pivot"),
