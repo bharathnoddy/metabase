@@ -3,7 +3,6 @@ import fetchMock from "fetch-mock";
 import { createMockEntitiesState } from "__support__/store";
 import { createMockState } from "metabase/redux/store/mocks";
 import { getMetadata } from "metabase/selectors/metadata";
-import { defer } from "metabase/utils/promise";
 import Question from "metabase-lib/v1/Question";
 import type {
   Card,
@@ -86,7 +85,9 @@ function getQueryEndpointPath(question: Question) {
 async function setupRunQuestionQuery(question: Question) {
   const mockResult = createMockDataset();
   fetchMock.post(getQueryEndpointPath(question), mockResult);
-  const result = await runQuestionQuery(question, { cancelDeferred: defer() });
+  const result = await runQuestionQuery(question, {
+    signal: new AbortController().signal,
+  });
   return { result, mockResult };
 }
 
@@ -216,7 +217,7 @@ describe("metabase/services > runQuestionQuery", () => {
       });
 
       const result = await runQuestionQuery(question, {
-        cancelDeferred: defer(),
+        signal: new AbortController().signal,
       });
 
       // 4xx errors should be returned as successful responses with error data
@@ -237,7 +238,7 @@ describe("metabase/services > runQuestionQuery", () => {
       });
 
       const result = await runQuestionQuery(question, {
-        cancelDeferred: defer(),
+        signal: new AbortController().signal,
       });
 
       // 4xx errors should be returned as successful responses with error data
@@ -254,7 +255,7 @@ describe("metabase/services > runQuestionQuery", () => {
 
       // 5xx errors should still throw
       await expect(
-        runQuestionQuery(question, { cancelDeferred: defer() }),
+        runQuestionQuery(question, { signal: new AbortController().signal }),
       ).rejects.toMatchObject({
         status: 500,
       });
@@ -275,7 +276,7 @@ describe("metabase/services > runQuestionQuery", () => {
       });
 
       const result = await runQuestionQuery(question, {
-        cancelDeferred: defer(),
+        signal: new AbortController().signal,
       });
 
       expect(result).toEqual([{ error: errorMessage, status: 400 }]);

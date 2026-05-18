@@ -129,7 +129,7 @@ export function maybeUsePivotEndpoint(api, card, metadata) {
 export async function runQuestionQuery(
   question,
   {
-    cancelDeferred,
+    signal,
     isDirty = false,
     token,
     ignoreCache = false,
@@ -164,7 +164,7 @@ export async function runQuestionQuery(
           card,
           question.metadata(),
         )(queryParams, {
-          cancelled: cancelDeferred.promise,
+          signal,
         }),
       ),
     ];
@@ -177,14 +177,7 @@ export async function runQuestionQuery(
         MetabaseApi.dataset,
         card,
         question.metadata(),
-      )(
-        datasetQueryWithParameters,
-        cancelDeferred
-          ? {
-              cancelled: cancelDeferred.promise,
-            }
-          : {},
-      ),
+      )(datasetQueryWithParameters, signal ? { signal } : {}),
     );
   };
 
