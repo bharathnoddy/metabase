@@ -36,7 +36,6 @@ type RequestOptions = {
   retryDelayIntervals: number[];
   formData?: boolean;
   bodyParamName?: string | null;
-  controller?: AbortController;
   signal?: AbortSignal;
 };
 
@@ -301,15 +300,12 @@ export class LegacyApi extends EventEmitter {
     data: Record<string, unknown>,
     options: RequestOptions,
   ): Promise<unknown> {
-    const controller = options.controller || new AbortController();
-    const signal = options.signal ?? controller.signal;
-
     const requestUrl = new URL(this.basename + url, location.origin);
     const request = new Request(requestUrl.href, {
       method,
       headers,
       body: requestBody,
-      signal,
+      signal: options.signal,
     });
 
     return fetch(request)
@@ -366,7 +362,7 @@ export class LegacyApi extends EventEmitter {
         });
       })
       .catch((error: unknown) => {
-        if (signal.aborted) {
+        if (options.signal?.aborted) {
           throw { isCancelled: true };
         } else {
           throw error;
