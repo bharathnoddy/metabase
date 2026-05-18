@@ -55,7 +55,15 @@ export function McpFeedbackArea({
         </UnstyledButton>
       </Flex>
 
-      <Flex flex={1} w="100%" align="center" justify="center" px="xl" py="lg">
+      <Flex
+        flex={1}
+        w="100%"
+        align="center"
+        justify="center"
+        px="xl"
+        py="lg"
+        bg="background-secondary"
+      >
         <FormProvider
           initialValues={{
             issue_type: isPositive ? undefined : "",
