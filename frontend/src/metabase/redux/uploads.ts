@@ -98,9 +98,15 @@ export const uploadFile = createThunkAction(
         const response = await (() => {
           switch (uploadMode) {
             case UploadMode.append:
-              return MetabaseApi.tableAppendCSV({ tableId, formData });
+              return MetabaseApi.tableAppendCSV(
+                { tableId },
+                { body: formData },
+              );
             case UploadMode.replace:
-              return MetabaseApi.tableReplaceCSV({ tableId, formData });
+              return MetabaseApi.tableReplaceCSV(
+                { tableId },
+                { body: formData },
+              );
             case UploadMode.create:
             default:
               return entityCompatibleQuery(
