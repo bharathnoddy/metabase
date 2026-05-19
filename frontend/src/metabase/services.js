@@ -258,8 +258,6 @@ export const AutoApi = {
 
 export const MetabaseApi = {
   db_usage_info: GET("/api/database/:dbId/usage_info"),
-  tableAppendCSV: POST("/api/table/:tableId/append-csv"),
-  tableReplaceCSV: POST("/api/table/:tableId/replace-csv"),
   dataset: POST("/api/dataset"),
   dataset_pivot: POST("/api/dataset/pivot"),
 

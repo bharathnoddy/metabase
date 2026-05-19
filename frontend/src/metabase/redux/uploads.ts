@@ -2,6 +2,7 @@ import { assocIn, dissocIn, updateIn } from "icepick";
 import { t } from "ttag";
 
 import { Api, cardApi } from "metabase/api";
+import legacyClient from "metabase/api/legacy-client";
 import { listTag } from "metabase/api/tags";
 import { entityCompatibleQuery } from "metabase/entities/utils";
 import type { Dispatch, State } from "metabase/redux/store";
@@ -12,7 +13,6 @@ import {
   createThunkAction,
   handleActions,
 } from "metabase/redux/utils";
-import { MetabaseApi } from "metabase/services";
 import type { CardId, CollectionId, TableId } from "metabase-types/api";
 
 export const UPLOAD_DATA_FILE_TYPES = [".csv", ".tsv"];
@@ -98,15 +98,17 @@ export const uploadFile = createThunkAction(
         const response = await (() => {
           switch (uploadMode) {
             case UploadMode.append:
-              return MetabaseApi.tableAppendCSV(
-                { tableId },
-                { body: formData },
-              );
+              return legacyClient.request({
+                method: "POST",
+                url: `/api/table/${tableId}/append-csv`,
+                body: formData,
+              });
             case UploadMode.replace:
-              return MetabaseApi.tableReplaceCSV(
-                { tableId },
-                { body: formData },
-              );
+              return legacyClient.request({
+                method: "POST",
+                url: `/api/table/${tableId}/replace-csv`,
+                body: formData,
+              });
             case UploadMode.create:
             default:
               return entityCompatibleQuery(
